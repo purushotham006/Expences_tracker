@@ -1,0 +1,223 @@
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+
+void main() {
+  runApp(const MyApp());
+}
+
+class MyApp extends StatelessWidget {
+  const MyApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'Expense Tracker',
+      theme: ThemeData(
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: Colors.blue,
+          surface: Colors.white,
+        ),
+        useMaterial3: true,
+      ),
+      home: const MyHomePage(title: 'Expense Tracker'),
+    );
+  }
+}
+
+class MyHomePage extends StatefulWidget {
+  const MyHomePage({super.key, required this.title});
+  final String title;
+
+  @override
+  State<MyHomePage> createState() => _MyHomePageState();
+}
+
+class _MyHomePageState extends State<MyHomePage> {
+  final TextEditingController _titleController = TextEditingController();
+  final TextEditingController _amountController = TextEditingController();
+  String _selectedCategory = 'Food';
+  double _totalExpenses = 0;
+  final List<Expense> _expenses = [];
+  
+  final List<String> _categories = [
+    'Food',
+    'Transportation',
+    'Entertainment',
+    'Shopping',
+    'Bills',
+    'Others'
+  ];
+
+  @override
+  void dispose() {
+    _titleController.dispose();
+    _amountController.dispose();
+    super.dispose();
+  }
+
+  void _addNewExpense() {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      builder: (BuildContext context) {
+        return Container(
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.of(context).viewInsets.bottom,
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                TextField(
+                  controller: _titleController,
+                  decoration: const InputDecoration(
+                    labelText: 'Title',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: _amountController,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(
+                    labelText: 'Amount',
+                    border: OutlineInputBorder(),
+                    prefixText: '₹ ',
+                  ),
+                ),
+                const SizedBox(height: 8),
+                DropdownButtonFormField<String>(
+                  initialValue: _selectedCategory,
+                  decoration: const InputDecoration(
+                    labelText: 'Category',
+                    border: OutlineInputBorder(),
+                  ),
+                  items: _categories.map((String category) {
+                    return DropdownMenuItem(
+                      value: category,
+                      child: Text(category),
+                    );
+                  }).toList(),
+                  onChanged: (String? newValue) {
+                    if (newValue != null) {
+                      setState(() {
+                        _selectedCategory = newValue;
+                      });
+                    }
+                  },
+                ),
+                const SizedBox(height: 16),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(context),
+                      child: const Text('Cancel'),
+                    ),
+                    ElevatedButton(
+                      onPressed: () {
+                        if (_titleController.text.isNotEmpty &&
+                            _amountController.text.isNotEmpty) {
+                          setState(() {
+                            _expenses.add(
+                              Expense(
+                                title: _titleController.text,
+                                amount: double.parse(_amountController.text),
+                                category: _selectedCategory,
+                                date: DateTime.now(),
+                              ),
+                            );
+                            _totalExpenses += double.parse(_amountController.text);
+                          });
+                          _titleController.clear();
+                          _amountController.clear();
+                          Navigator.pop(context);
+                        }
+                      },
+                      child: const Text('Add'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildOverviewTab() {
+    return ListView.builder(
+      itemCount: _expenses.length,
+      itemBuilder: (BuildContext context, int index) {
+        final expense = _expenses[index];
+        return Dismissible(
+          key: Key(expense.title + expense.date.toString()),
+          onDismissed: (direction) {
+            setState(() {
+              _totalExpenses -= expense.amount;
+              _expenses.removeAt(index);
+            });
+          },
+          background: Container(
+            color: Colors.red,
+            alignment: Alignment.centerRight,
+            padding: const EdgeInsets.only(right: 16),
+            child: const Icon(Icons.delete, color: Colors.white),
+          ),
+          child: Card(
+            margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            child: ListTile(
+              title: Text(expense.title),
+              subtitle: Text(
+                '${expense.category} • ${DateFormat('MMM d, y').format(expense.date)}',
+              ),
+              trailing: Text(
+                '₹${expense.amount.toStringAsFixed(2)}',
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 16,
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        backgroundColor: Theme.of(context).colorScheme.primary,
+        centerTitle: true,
+        title: Text(
+          widget.title,
+          style: const TextStyle(color: Colors.white),
+        ),
+      ),
+      body: _buildOverviewTab(),
+      floatingActionButton: FloatingActionButton(
+        onPressed: _addNewExpense,
+        tooltip: 'Add Expense',
+        child: const Icon(Icons.add),
+      ),
+    );
+  }
+}
+
+class Expense {
+  final String title;
+  final double amount;
+  final String category;
+  final DateTime date;
+
+  Expense({
+    required this.title,
+    required this.amount,
+    required this.category,
+    required this.date,
+  });
+}
